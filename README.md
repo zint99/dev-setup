@@ -1,53 +1,40 @@
 # dev-setup
 
-一套可以随目录搬走的 Linux 命令行开发环境。复制目录后，在当前终端临时加载个人工具和配置，用完即可恢复。
+在联网 Linux 或 WSL2 上准备一次，把同一个压缩包带到离线服务器。当前支持 **Linux x86_64、Bash 4.2+**，包含 rg 16.0.0、fd 10.5.2、fzf 0.76.0 和 tmux 3.8a。全程无需 sudo。
 
-## 当前可用 · 阶段 1
+## 联网端 · 一键准备
 
-已实现 Bash 下的临时激活与恢复。将可信、可执行的 `rg` 放入项目的 `bin/`，无需其他工具或配置。假设目录位于 `~/dev-setup`，在当前 Bash 中执行：
+在仓库根目录执行，需 Bash、curl、GNU coreutils、tar 和 gzip。
 
 ```bash
-source ~/dev-setup/activate.sh
-command -v rg
-rg --version
-dev_deactivate
+./prepare.sh --package
 ```
 
-激活前会运行项目的 `rg --version`。激活后，`command -v rg` 应指向项目的 `bin/rg`。连续激活同一副本只需恢复一次。恢复会覆盖期间对 `PATH` 的手动改动。切换副本前请先恢复。
+也可分开执行。单独运行 `./prepare.sh` 从上游下载固定版本，校验 SHA-256，检查四个工具能否启动。已备齐且校验通过时不重复下载。遇到不同版本或软链接会停止，请先备份并移走提示的文件。只在本机使用时，准备好后即可 `source ./activate.sh`。
 
-在项目根目录运行 `bash tests/smoke.sh` 可用临时副本验收。测试优先使用 `bin/rg`，也可传入已有的 `rg` 路径。二进制文件不提交 Git。
+`./package.sh` 可断网运行。它按 `tools.sha256` 清单复核并打包工具和许可证，附带激活脚本、清单和本文档。将 `dist/` 下这两个文件一起传入内网：
 
-## v0.1 目标与兼容性
+- `dev-setup-v0.1-linux-x86_64.tar.gz`
+- `dev-setup-v0.1-linux-x86_64.tar.gz.sha256`
 
-以下为完整版本规划。Zsh、Tcsh、其他工具和应用配置尚未接入。
+## 离线端 · 校验、解压、激活
 
-- 面向 Linux x86_64，覆盖 Ubuntu / AlmaLinux WSL2、无 sudo 的联网开发服务器和无 sudo 的离线 CentOS 7 研发机。
-- 目标机需有 Bash、Zsh 或 Tcsh 之一。Bash 脚本须兼容 4.2，工具须能在 CentOS 7（glibc 2.17）上运行。
-- 激活和恢复均可离线完成，无需 sudo、Python 或包管理器。首版不自动下载安装工具，不管理多套机器配置或插件。
+在存放上述两个文件的目录中用 Bash 执行。请选用允许执行程序的位置，避免覆盖已有的 `dev-setup/`。无需 Git、curl 或编译器。
 
-在联网机器上手动备齐工具，保留执行权限，将整个目录复制到目标机。先确认四个工具均能启动，尤其要检查 tmux 的运行库和终端支持。
+```bash
+sha256sum -c dev-setup-v0.1-linux-x86_64.tar.gz.sha256 &&
+  tar -xzf dev-setup-v0.1-linux-x86_64.tar.gz &&
+  source ./dev-setup/activate.sh
+```
 
-| 位置 | 用途 |
-| --- | --- |
-| `bin/` | 随部署目录携带的 `rg`、`fd`、`fzf`、`tmux`，二进制文件不提交 Git |
-| `config/` | Bash、Zsh、Tcsh、Vim 和 tmux 的配置 |
-| `activate.sh`、`activate.csh` | 按当前 Shell 选择的激活入口 |
+用 `type -a rg fd fzf tmux` 确认每个命令优先指向解压目录的 `bin/`。以后只需在新 Bash 中加载同一份 `activate.sh`。用完执行 `dev_deactivate`。
 
-## v0.1 计划用法
+- 激活只调整当前会话的 `PATH` 并提供恢复命令。重复激活只需恢复一次，切换副本前先恢复。恢复会覆盖期间手动修改的 `PATH`，不影响已启动的进程。
+- 四个工具均为静态构建。tmux 仍需系统能识别当前 `TERM`。可用 `tmux -L dev-setup -f /dev/null new` 启动独立服务器。
+- 当前激活脚本只预检 `rg`。其他同名别名或函数可能优先于包内工具。完整激活检查、个人配置、Zsh 和 Tcsh 支持见后续计划。
 
-假设目录位于 `~/dev-setup`，在当前终端选择一条命令。
+## 验证
 
-| Shell | 激活命令 | 检查工具来源 |
-| --- | --- | --- |
-| Bash、Zsh | `source ~/dev-setup/activate.sh` | `command -v rg` |
-| Tcsh | `source ~/dev-setup/activate.csh` | `which rg` |
+已在 Debian 13 和断网 CentOS 7.9 容器（Bash 4.2、glibc 2.17）验证。容器共用宿主内核，实际内网服务器和 WSL2 仍需验证。
 
-激活后，当前 Shell 加载对应配置，项目的 `bin/` 位于 `PATH` 首位，检查结果应指向其中的 `rg`。项目不改写已有配置文件、EDA 库路径或许可证变量。
-
-- `dev_vim` 使用项目配置启动新的 Vim 进程，需本机已有 Vim。
-- `dev_tmux` 使用项目配置启动或连接独立的 tmux 服务器。
-- `dev_deactivate` 在当前终端恢复环境。激活失败时保留原会话。
-
-恢复以首次激活前的 `PATH` 和项目明确管理的 Shell 设置为准，期间对这些项的手动改动会被覆盖。恢复不会关闭 tmux 会话，也不会改变已启动进程继承的环境。
-
-完整计划与验收标准见 [AGENTS.md](AGENTS.md)。
+在准备好的源码目录运行 `bash tests/smoke.sh` 和 `bash tests/offline.sh`。离线包仅含运行所需文件和说明。开发计划见源码仓库的 `AGENTS.md`。

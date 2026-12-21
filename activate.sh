@@ -40,14 +40,24 @@ function DEV_SETUP_activate {
         printf '%s\n' 'dev-setup: dev_deactivate 名称冲突。' >&2
         return 1
     fi
-    if alias rg &>/dev/null || declare -F rg >/dev/null; then
-        printf '%s\n' 'dev-setup: 已有 rg 别名或函数。' >&2
-        return 1
-    fi
-    if [[ ! -f $DEV_SETUP_bin/rg || ! -x $DEV_SETUP_bin/rg ]] || ! "$DEV_SETUP_bin/rg" --version >/dev/null; then
-        printf 'dev-setup: 工具不存在或无法执行 %s/rg\n' "$DEV_SETUP_bin" >&2
-        return 1
-    fi
+    local DEV_SETUP_tool DEV_SETUP_flag DEV_SETUP_file
+    for DEV_SETUP_tool in rg fd fzf tmux; do
+        if alias "$DEV_SETUP_tool" &>/dev/null || declare -F "$DEV_SETUP_tool" >/dev/null; then
+            printf 'dev-setup: 已有 %s 别名或函数。\n' "$DEV_SETUP_tool" >&2
+            return 1
+        fi
+        DEV_SETUP_file=$DEV_SETUP_bin/$DEV_SETUP_tool
+        if [[ ! -f $DEV_SETUP_file || ! -x $DEV_SETUP_file ]]; then
+            printf 'dev-setup: 工具缺失或不可执行 %s\n' "$DEV_SETUP_file" >&2
+            return 1
+        fi
+        DEV_SETUP_flag=--version
+        [[ $DEV_SETUP_tool != tmux ]] || DEV_SETUP_flag=-V
+        if ! "$DEV_SETUP_file" "$DEV_SETUP_flag" >/dev/null; then
+            printf 'dev-setup: 启动失败 %s %s\n' "$DEV_SETUP_file" "$DEV_SETUP_flag" >&2
+            return 1
+        fi
+    done
 
     DEV_SETUP_attrs=$(declare -p PATH 2>/dev/null) || DEV_SETUP_attrs=
     case $DEV_SETUP_attrs in
@@ -67,7 +77,6 @@ function DEV_SETUP_activate {
 
     # Snapshot: project root, PATH presence, original value, export status.
     DEV_SETUP_STATE=("$DEV_SETUP_root" "${PATH+x}" "${PATH-}" "$DEV_SETUP_attrs")
-    export PATH="$DEV_SETUP_new_path"
 
     function dev_deactivate {
         if [[ ${DEV_SETUP_STATE[1]} == x ]]; then
@@ -83,5 +92,15 @@ function DEV_SETUP_activate {
         unset -v DEV_SETUP_STATE
         unset -f dev_deactivate
     }
+    export PATH="$DEV_SETUP_new_path"
+    # A tool can disappear or be shadowed between preflight and activation.
+    for DEV_SETUP_tool in rg fd fzf tmux; do
+        DEV_SETUP_file=$DEV_SETUP_bin/$DEV_SETUP_tool
+        if [[ ! -x $DEV_SETUP_file || $(builtin command -v "$DEV_SETUP_tool") != "$DEV_SETUP_file" ]]; then
+            printf 'dev-setup: 无法解析到 %s，正在恢复环境。\n' "$DEV_SETUP_file" >&2
+            dev_deactivate
+            return 1
+        fi
+    done
 }
 DEV_SETUP_activate

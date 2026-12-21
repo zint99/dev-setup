@@ -19,6 +19,7 @@ for copy in "$HOME/one copy" "$HOME/two copy"; do
     mkdir -p "$copy/bin"
     cp "$project/activate.sh" "$copy/"
     cp -- "$rg_bin" "$copy/bin/rg"
+    cp -- "$project"/bin/{fd,fzf,tmux} "$copy/bin/"
 done
 cd "$HOME"
 printf '%s\n' 'untouched' > .bashrc
@@ -51,7 +52,9 @@ result=$(bash --noprofile --norc -ic '
     }
 
     source "./one copy/activate.sh" || fail "activation"
-    [[ $(command -v rg) == "$root/bin/rg" ]] || fail "rg resolution"
+    for tool in rg fd fzf tmux; do
+        [[ $(command -v "$tool") == "$root/bin/$tool" ]] || fail "$tool resolution"
+    done
     rg --version >/dev/null || fail "rg execution"
     source "$script" || fail "repeat"
     reject "$HOME/two copy/activate.sh" dev_deactivate
@@ -61,18 +64,40 @@ result=$(bash --noprofile --norc -ic '
     clean
     unchanged
 
-    chmod -x "$root/bin/rg"
+    for tool in rg fd fzf tmux; do
+        file=$root/bin/$tool
+        chmod -x "$file" || fail chmod
+        reject "$script" "$file"
+        clean
+        chmod +x "$file"
+        mv "$file" "$file.saved" || fail save
+        reject "$script" "$file"
+        clean
+        cp /bin/false "$file"
+        reject "$script" "$file"
+        clean
+        mv -f "$file.saved" "$file"
+        alias "$tool=echo kept"
+        reject "$script" "$tool"
+        [[ ${BASH_ALIASES[$tool]} == "echo kept" ]] || fail "alias lost"
+        unalias "$tool"
+        clean
+    done
+    fd() { echo kept; }
+    reject "$script" fd
+    [[ $(fd) == kept ]] || fail "function lost"
+    unset -f fd
+
+    # The last version check succeeds but makes rg unavailable after preflight.
+    mv "$root/bin/tmux" "$root/bin/saved"
+    printf "%s\n" "#!/bin/bash" "chmod -x \"\${0%/*}/rg\"" > "$root/bin/tmux"
+    chmod +x "$root/bin/tmux"
     reject "$script" "$root/bin/rg"
+    [[ ! -x $root/bin/rg ]] || fail "rollback fixture"
     clean
+    unchanged
+    mv -f "$root/bin/saved" "$root/bin/tmux"
     chmod +x "$root/bin/rg"
-    mv "$root/bin/rg" "$root/bin/saved"
-    reject "$script" "$root/bin/rg"
-    clean
-    cp /bin/false "$root/bin/rg"
-    reject "$script" "$root/bin/rg"
-    clean
-    # /bin/false may have mode 0555. Replace only the temporary test copy.
-    mv -f "$root/bin/saved" "$root/bin/rg"
 
     dev_deactivate() { echo existing; }
     reject "$script" dev_deactivate

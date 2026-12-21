@@ -1,0 +1,4 @@
+set nocompatible
+set number ruler
+set incsearch ignorecase smartcase
+set showmatch

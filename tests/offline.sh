@@ -14,6 +14,8 @@ export HOME=$temp HISTFILE=/dev/null
 project="$temp/source copy"
 mkdir -p "$project/bin" "$temp/mock" "$temp/offline copy"
 cp prepare.sh package.sh tools.sha256 README.md activate.sh "$project/"
+cp -R config "$project/"
+touch "$project/config/private"
 cp bin/rg "$project/bin/"
 cd "$temp"
 reject() {
@@ -52,7 +54,7 @@ reject "$project/package.sh"
 
 cd "$temp/offline copy"
 tar -xzf "$project/dist/$archive"
-[[ ! -e dev-setup/bin/extra && ! -e dev-setup/licenses/private ]]
+[[ ! -e dev-setup/config/private && ! -e dev-setup/bin/extra && ! -e dev-setup/licenses/private ]]
 (cd dev-setup && sha256sum -c --quiet tools.sha256)
 original=$PATH
 source ./dev-setup/activate.sh
@@ -62,9 +64,24 @@ done
 rg -q 'dev-setup' dev-setup/README.md
 [[ $(fd '^activate[.]sh$' dev-setup) == dev-setup/activate.sh ]]
 [[ $(printf 'one\ntwo\n' | fzf --filter two) == two ]]
-tmux -S "$temp/socket" -f /dev/null new-session -d -s smoke 'sleep 20'
-tmux -S "$temp/socket" has-session -t smoke
-tmux -S "$temp/socket" kill-server
+# All sockets and user configuration belong to this disposable HOME.
+printf '%s\n' 'set nonumber' > "$HOME/.vimrc"
+if command -v vim >/dev/null; then
+    dev_vim -n -es -c 'if !&number || !&smartcase | cquit | endif' -c 'qa!'
+    grep -qx 'set nonumber' "$HOME/.vimrc"
+fi
+unset TMUX
+export TMUX_TMPDIR=$temp
+printf '%s\n' 'set -g history-limit 3333' > "$HOME/.tmux.conf"
+tmux -L default -f "$HOME/.tmux.conf" new-session -d -s original 'sleep 30'
+dev_tmux new-session -d -s smoke 'sleep 30'
+dev_tmux has-session -t smoke
+[[ $(dev_tmux show-options -gv history-limit) == 20000 ]]
+[[ $(tmux -L default show-options -gv history-limit) == 3333 ]]
+tmux -L default has-session -t original
+dev_tmux kill-server
+tmux -L default kill-server
+grep -qx 'set -g history-limit 3333' "$HOME/.tmux.conf"
 dev_deactivate
 [[ $PATH == "$original" ]]
 printf 'PASS offline Bash %s\n' "$BASH_VERSION"

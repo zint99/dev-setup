@@ -17,6 +17,7 @@ trap 'rm -rf -- "$temp"' EXIT
 export HOME=$temp HISTFILE=/dev/null
 for copy in "$HOME/one copy" "$HOME/two copy"; do
     mkdir -p "$copy/bin"
+    cp -R "$project/config" "$copy/"
     cp "$project/activate.sh" "$copy/"
     cp -- "$rg_bin" "$copy/bin/rg"
     cp -- "$project"/bin/{fd,fzf,tmux} "$copy/bin/"
@@ -30,7 +31,10 @@ result=$(bash --noprofile --norc -ic '
     fail() { printf "FAIL: %s\n" "$*" >&2; exit 1; }
     clean() {
         [[ ${PATH-} == "$original" && $PWD == "$HOME" ]] || fail "PATH/PWD"
-        ! declare -F dev_deactivate >/dev/null || fail "dev_deactivate"
+        ! alias dev_ll &>/dev/null || fail "dev_ll"
+        for name in dev_deactivate dev_vim dev_tmux; do
+            ! declare -F "$name" >/dev/null || fail "$name"
+        done
         ! compgen -A variable DEV_SETUP_ >/dev/null || fail "variables"
         ! compgen -A function DEV_SETUP_ >/dev/null || fail "functions"
     }
@@ -55,6 +59,8 @@ result=$(bash --noprofile --norc -ic '
     for tool in rg fd fzf tmux; do
         [[ $(command -v "$tool") == "$root/bin/$tool" ]] || fail "$tool resolution"
     done
+    alias dev_ll >/dev/null && declare -F dev_vim >/dev/null &&
+        declare -F dev_tmux >/dev/null || fail "config"
     rg --version >/dev/null || fail "rg execution"
     source "$script" || fail "repeat"
     reject "$HOME/two copy/activate.sh" dev_deactivate
@@ -98,6 +104,27 @@ result=$(bash --noprofile --norc -ic '
     unchanged
     mv -f "$root/bin/saved" "$root/bin/tmux"
     chmod +x "$root/bin/rg"
+
+    for cfg in bashrc vimrc tmux.conf; do
+        mv "$root/config/$cfg" "$root/config/saved"
+        reject "$script" "$root/config/$cfg"
+        mv "$root/config/saved" "$root/config/$cfg"
+        clean
+    done
+    cp "$root/config/bashrc" "$root/config/saved"
+    echo "return 1" >> "$root/config/bashrc"
+    reject "$script" "$root/config/bashrc"
+    clean
+    unchanged
+    mv "$root/config/saved" "$root/config/bashrc"
+    alias dev_ll="echo kept"
+    reject "$script" dev_ll
+    [[ ${BASH_ALIASES[dev_ll]} == "echo kept" ]] || fail "dev_ll overwritten"
+    unalias dev_ll
+    dev_vim() { echo kept; }
+    reject "$script" dev_vim
+    [[ $(dev_vim) == kept ]] || fail "dev_vim overwritten"
+    unset -f dev_vim
 
     dev_deactivate() { echo existing; }
     reject "$script" dev_deactivate

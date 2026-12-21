@@ -1,0 +1,8 @@
+# Keep this list in sync with the conflict checks and cleanup in activate.sh.
+alias dev_ll='ls -lhA'
+function dev_vim {
+    command vim -N -u "${DEV_SETUP_STATE[0]}/config/vimrc" -i NONE --noplugin "$@"
+}
+function dev_tmux {
+    "${DEV_SETUP_STATE[0]}/bin/tmux" -L "dev-setup-$$" -f "${DEV_SETUP_STATE[0]}/config/tmux.conf" "$@"
+}

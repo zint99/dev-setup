@@ -1,0 +1,9 @@
+alias dev_ll='ls -lhA'
+function dev_vim {
+    emulate -L zsh
+    command vim -N -u "${DEV_SETUP_STATE[1]}/config/vimrc" -i NONE --noplugin "$@"
+}
+function dev_tmux {
+    emulate -L zsh
+    "${DEV_SETUP_STATE[1]}/bin/tmux" -L "dev-setup-$$" -f "${DEV_SETUP_STATE[1]}/config/tmux.conf" "$@"
+}

@@ -13,7 +13,7 @@ trap 'rm -rf -- "$temp"' EXIT
 export HOME=$temp HISTFILE=/dev/null
 project="$temp/source copy"
 mkdir -p "$project/bin" "$temp/mock" "$temp/offline copy"
-cp prepare.sh package.sh tools.sha256 README.md activate.sh "$project/"
+cp prepare.sh package.sh tools.sha256 README.md activate.sh activate.csh "$project/"
 cp -R config "$project/"
 touch "$project/config/private"
 cp bin/rg "$project/bin/"
@@ -56,6 +56,9 @@ cd "$temp/offline copy"
 tar -xzf "$project/dist/$archive"
 [[ ! -e dev-setup/config/private && ! -e dev-setup/bin/extra && ! -e dev-setup/licenses/private ]]
 (cd dev-setup && sha256sum -c --quiet tools.sha256)
+for path in activate.csh config/{bashrc,zshrc,tcshrc,vimrc,tmux.conf}; do
+    [[ -r dev-setup/$path ]]
+done
 original=$PATH
 source ./dev-setup/activate.sh
 for tool in rg fd fzf tmux; do

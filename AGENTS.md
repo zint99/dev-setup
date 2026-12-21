@@ -12,7 +12,7 @@
 
 ## 分阶段验收
 
-阶段 1–5 已实现。后续阶段逐项验证，发布前须在三类实际环境复验。
+阶段 1–6 已实现，发布前须在三类实际环境复验。
 
 | 阶段 | 功能 | 通过条件 |
 | --- | --- | --- |
@@ -23,11 +23,12 @@
 | 5 | 个人配置 | Bash 配置可恢复。用 `dev_vim` 的 `-u` 和 `dev_tmux` 的 `-L`、`-f` 隔离新进程和服务器，原会话与配置不变 |
 | 6 | Zsh、Tcsh | 分别通过 `activate.sh` 和 `activate.csh` 复验激活、隔离、失败回滚和 `dev_deactivate` |
 
-配置仅定义 `dev_ll`、`dev_vim`、`dev_tmux`。增删命令时同步修改冲突检查、恢复逻辑及测试。验证配置加载失败的回滚，在临时 HOME 和独立套接字目录中对照默认与项目 tmux 服务器的会话和选项。
+Bash 与 Zsh 共用入口，分别加载 `config/bashrc` 和 `config/zshrc`。Tcsh 通过 Linux `/proc` 定位 `activate.csh` 并加载 `config/tcshrc`。Shell 配置仅定义 `dev_ll`、`dev_vim`、`dev_tmux`。增删命令时同步修改冲突检查、恢复逻辑及测试。验证配置加载失败的回滚，在临时 HOME 和独立套接字目录中对照默认与项目 tmux 服务器的会话和选项。
 
 ## 回归检查
 
 - 在临时 `HOME`、测试副本和独立交互会话中运行 `bash tests/smoke.sh`。从仓库外加载含空格路径的副本，工作目录不变。重复激活不叠加，跨副本激活被拒绝，一次恢复后 `PATH` 逐字一致，无项目残留。
 - 逐一移走四个工具、取消执行权限、预设同名函数或别名，并模拟预检后工具失效。须明确报错，Shell 可继续使用，原别名、空变量、EDA 环境和启动文件不变。
 - 在干净源码副本执行 `./prepare.sh --package`，再断网运行 `bash tests/offline.sh`。按 README 在新目录校验并解压成品，验证实际命令和终端。不得操作用户已有的 tmux 服务器。
+- 用 `bash tests/shells.sh` 复验 Zsh、Tcsh 的交互行为，也可传入解压目录。保留对 CentOS 7 上 Zsh 5.0.2 和 Tcsh 6.18 的兼容性。
 - 交付时记录平台、Shell 版本和未测项。语法检查和容器测试不能替代真机验收。实现通过验证后再更新 README 状态。

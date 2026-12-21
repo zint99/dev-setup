@@ -1,0 +1,3 @@
+alias dev_ll 'ls -lhA'
+alias dev_vim 'vim -N -u "$DEV_SETUP_ROOT/config/vimrc" -i NONE --noplugin'
+alias dev_tmux '"$DEV_SETUP_ROOT/bin/tmux" -L "dev-setup-$$" -f "$DEV_SETUP_ROOT/config/tmux.conf"'

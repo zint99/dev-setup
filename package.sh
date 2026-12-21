@@ -21,7 +21,7 @@ out=$stage/dev-setup
 mkdir -p "$out/bin" "$out/licenses" "$out/config"
 [[ ! -L config ]] || fail 'config 不能是软链接'
 
-for path in activate.sh README.md tools.sha256 config/{bashrc,vimrc,tmux.conf}; do
+for path in activate.sh activate.csh README.md tools.sha256 config/{bashrc,zshrc,tcshrc,vimrc,tmux.conf}; do
     [[ -f $path && ! -L $path ]] || fail "缺少普通文件 $path"
     install -m 644 "$path" "$out/$path"
 done

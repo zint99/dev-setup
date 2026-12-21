@@ -1,4 +1,8 @@
 # Run with: bash tests/smoke.sh [path/to/rg]
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+    printf '%s\n' '请使用 bash tests/smoke.sh 运行测试，不要使用 source。' >&2
+    return 1
+fi
 set -eu
 project=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 rg_bin=${1:-$project/bin/rg}
@@ -67,7 +71,8 @@ result=$(bash --noprofile --norc -ic '
     cp /bin/false "$root/bin/rg"
     reject "$script" "$root/bin/rg"
     clean
-    mv "$root/bin/saved" "$root/bin/rg"
+    # /bin/false may have mode 0555. Replace only the temporary test copy.
+    mv -f "$root/bin/saved" "$root/bin/rg"
 
     dev_deactivate() { echo existing; }
     reject "$script" dev_deactivate

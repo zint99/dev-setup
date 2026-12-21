@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # Run after ./prepare.sh. Use only disposable copies and a private tmux socket.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+    printf '%s\n' '请使用 bash tests/offline.sh 运行测试，不要使用 source。' >&2
+    return 1
+fi
 set -euo pipefail
 unset CDPATH
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
